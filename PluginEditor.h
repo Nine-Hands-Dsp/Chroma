@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
 #include "NineHandsMenu.h"
+#include "NineHandsTextField.h"
 #include "NineHandsWindow.h"
 
 //==============================================================================
@@ -151,7 +152,7 @@ private:
     TunaEditor& ed;
     int editing = -1;
     std::vector<int> notes;
-    juce::TextEditor name;
+    NineHandsTextField name;
     ScreenButton save, del, cancel;
 };
 
@@ -160,6 +161,7 @@ class TunaEditor : public juce::AudioProcessorEditor,
                    private juce::Timer
 {
 public:
+    juce::LookAndFeel& menuLookAndFeel() { return menuLnf; }   // menus clic droit (aussi pour les champs de texte)
     explicit TunaEditor (TunaProcessor&);
     ~TunaEditor() override;
 

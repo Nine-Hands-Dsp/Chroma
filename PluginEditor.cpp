@@ -803,6 +803,7 @@ TuningEditorPanel::TuningEditorPanel (TunaEditor& e)
     : ed (e), save (e, "SAVE"), del (e, "DELETE"), cancel (e, "CANCEL")
 {
     addAndMakeVisible (name);
+    name.menuLook = [this] { return &ed.menuLookAndFeel(); };   // clic droit : menu standard du plugin
     addAndMakeVisible (save); addAndMakeVisible (del); addAndMakeVisible (cancel);
     save.primary = true;
     name.setColour (TextEditor::backgroundColourId, Colour (0xff050605));
