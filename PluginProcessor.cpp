@@ -281,6 +281,7 @@ void TunaProcessor::setStateInformation (const void* data, int size)
             for (int i = 0; i < 3; ++i) if (uh > 0 && std::abs (uh - old[i]) <= 3) idx = i;
         }
         uiSizeIdx.store (juce::jlimit (-1, 2, idx));
+        uiSizeIdx.store (-1);   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
     }
     {
         // assignations MIDI Learn (-1 = non assigné ; projet sans ces propriétés : rien d'assigné)
