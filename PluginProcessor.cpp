@@ -8,12 +8,12 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     const int v = 1;
     l.add (std::make_unique<AudioParameterBool>   (ParameterID { "mute", v }, "Mute", false));
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", v }, "Mode", StringArray { "Mono", "Poly", "Strobe" }, 0));   // MONO par défaut
-    l.add (std::make_unique<AudioParameterInt>    (ParameterID { "ref", v }, "Reference A4", 430, 450, 440,
+    l.add (std::make_unique<AudioParameterInt>    (ParameterID { "ref", v }, "Reference A4", 415, 466, 440,   // 415 (baroque) a 466 Hz
                                                    AudioParameterIntAttributes().withLabel ("Hz")));
     StringArray chans { "Omni" };
     for (int c = 1; c <= 16; ++c) chans.add (String (c));
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "midichan", v }, "MIDI Channel", chans, 0));
-    l.add (std::make_unique<AudioParameterBool>   (ParameterID { "ccmomentary", v }, "MIDI footswitch momentary", false));
+    l.add (std::make_unique<AudioParameterBool>   (ParameterID { "ccmomentary", v }, "MIDI Footswitch Momentary", false));
     return l;
 }
 
@@ -22,11 +22,11 @@ const TunaProcessor::LearnDef& TunaProcessor::learnDef (int i)
 {
     static const LearnDef defs[numLearn] =
     {
-        { "ccMute", "Mute footswitch", 80 },   // à accrochage ou momentané (option du menu MIDI)
+        { "ccMute", "Mute Footswitch", 80 },   // à accrochage ou momentané (option du menu MIDI)
         { "ccMode", "Mode",            81 },   // 0-42 MONO, 43-85 POLY, 86-127 STROBE
-        { "ccNext", "Next tuning",     82 },   // chaque valeur >= 64 = accordage suivant
-        { "ccPrev", "Previous tuning", 83 },   // chaque valeur >= 64 = accordage précédent
-        { "ccRef",  "Reference A4",    84 },   // 0-127 -> 430-450 Hz
+        { "ccNext", "Next Tuning",     82 },   // chaque valeur >= 64 = accordage suivant
+        { "ccPrev", "Previous Tuning", 83 },   // chaque valeur >= 64 = accordage précédent
+        { "ccRef",  "Reference A4",    84 },   // 0-127 -> 415-466 Hz
     };
     return defs[juce::jlimit (0, numLearn - 1, i)];
 }
@@ -184,6 +184,32 @@ void TunaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (n == 0) return;
 
     // 1) vers l'analyse : somme mono de l'entrée (avant le mute)
+    feedAnalysis (buffer, n);
+
+    // 2) sortie : passage direct, coupée en douceur quand MUTE est actif
+    const float target = pMute->load() > 0.5f ? 0.0f : 1.0f;
+    if (target > 0.5f && gain >= 1.0f) return;   // passage direct, rien à faire
+    const float step = 1.0f / (float) (0.008 * getSampleRate());
+    for (int i = 0; i < n; ++i)
+    {
+        gain = target > gain ? juce::jmin (target, gain + step) : juce::jmax (target, gain - step);
+        for (int ch = 0; ch < nch; ++ch) buffer.setSample (ch, i, buffer.getSample (ch, i) * gain);
+    }
+}
+
+// plugin contourné par le DAW : le son passe tel quel et l'accordeur continue de mesurer (mode « toujours actif »)
+void TunaProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch) buffer.clear (ch, 0, n);
+    if (n > 0) feedAnalysis (buffer, n);
+    gain = 1.0f;
+}
+
+void TunaProcessor::feedAnalysis (const juce::AudioBuffer<float>& buffer, int n)
+{
+    const int nch = buffer.getNumChannels();
     if ((int) monoTmp.size() < n) monoTmp.resize ((size_t) n);   // garde-fou (hôte qui dépasse la taille annoncée)
     const int nIn = juce::jmin (nch, getTotalNumInputChannels());
     for (int i = 0; i < n; ++i)
@@ -198,16 +224,6 @@ void TunaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         const auto scope = fifo.write (n);
         if (scope.blockSize1 > 0) std::copy_n (monoTmp.data(), scope.blockSize1, fifoBuf.data() + scope.startIndex1);
         if (scope.blockSize2 > 0) std::copy_n (monoTmp.data() + scope.blockSize1, scope.blockSize2, fifoBuf.data() + scope.startIndex2);
-    }
-
-    // 2) sortie : passage direct, coupée en douceur quand MUTE est actif
-    const float target = pMute->load() > 0.5f ? 0.0f : 1.0f;
-    if (target > 0.5f && gain >= 1.0f) return;   // passage direct, rien à faire
-    const float step = 1.0f / (float) (0.008 * getSampleRate());
-    for (int i = 0; i < n; ++i)
-    {
-        gain = target > gain ? juce::jmin (target, gain + step) : juce::jmax (target, gain - step);
-        for (int ch = 0; ch < nch; ++ch) buffer.setSample (ch, i, buffer.getSample (ch, i) * gain);
     }
 }
 
@@ -245,7 +261,16 @@ void TunaProcessor::stepTuning (int delta)
 void TunaProcessor::refreshEngineTuning()
 {
     tuningIndex = juce::jlimit (0, library.size() - 1, tuningIndex);
-    engine.setTuning (library.get (tuningIndex).notes);
+    auto notes = library.get (tuningIndex).notes;
+    const int c = capo.load();
+    for (auto& n : notes) n += c;              // capodastre : chaque corde monte de c demi-tons
+    engine.setTuning (notes);
+}
+
+void TunaProcessor::setCapo (int frets)
+{
+    capo.store (juce::jlimit (0, maxCapo, frets));
+    refreshEngineTuning();
 }
 
 juce::String TunaProcessor::getTuningName() const
@@ -261,6 +286,7 @@ void TunaProcessor::getStateInformation (juce::MemoryBlock& dest)
     state.setProperty ("tuningNotes", juce::String (tuna::notesToString (library.get (tuningIndex).notes)), nullptr);
     state.setProperty ("tuningName", getTuningName(), nullptr);
     state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
+    state.setProperty ("capo", capo.load(), nullptr);
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (learnDef (i).key, ccMap[i].load(), nullptr);     // -1 = non assigné
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
@@ -305,6 +331,7 @@ void TunaProcessor::setStateInformation (const void* data, int size)
         if (! notes.empty()) idx = library.addUser (state.getProperty ("tuningName", "Projet").toString(), notes);
     }
     tuningIndex = juce::jmax (0, idx);
+    capo.store (juce::jlimit (0, maxCapo, (int) state.getProperty ("capo", 0)));
     refreshEngineTuning();
 }
 

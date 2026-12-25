@@ -553,7 +553,11 @@ private:
         monoLastActive = now;
         monoActiveFlag = true;
 
-        const int cand = (int) std::lround (hzToMidi (f, ref));
+        // hystérésis de note : tant que la mesure reste à moins de 65 cents de la note affichée, on la garde
+        // (une corde accordée vers -50 / +50 cents ne saute plus d'une note à l'autre)
+        const double fm = hzToMidi (f, ref);
+        int cand = (int) std::lround (fm);
+        if (monoMidi >= 0 && std::abs (fm - monoMidi) < 0.65) cand = monoMidi;
         if (cand == monoMidi) { candCount = 0; }
         else
         {
@@ -604,7 +608,7 @@ private:
             monoHaveFine = true;
             monoFineHz = fk / monoPartial;
         }
-        else if (coarseHz > 0 && ! monoHaveFine && std::abs (hzToMidi (coarseHz, ref) - monoMidi) < 0.6)
+        else if (coarseHz > 0 && ! monoHaveFine && std::abs (hzToMidi (coarseHz, ref) - monoMidi) < 0.65)
         {
             monoCentsSm = centsOf (coarseHz, fn);
             monoFineHz = coarseHz;

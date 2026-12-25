@@ -197,6 +197,7 @@ public:
     double lastGlowCheckMs = 0.0;
     void addMidiLearnSection (juce::PopupMenu& m, int learnIdx);
     bool handleMidiLearnItem (int r);             // true si r était un élément MIDI Learn
+    juce::PopupMenu capoMenu() const;             // capodastre 0 à 7 (barre d'accordage et menu général)
     void updateKnobAngles() {}                    // (v1) gardé pour les outils de rendu
 
 private:

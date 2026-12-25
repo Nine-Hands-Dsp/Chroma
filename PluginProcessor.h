@@ -20,7 +20,9 @@ public:
     void releaseResources() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;   // l'accordeur reste actif
     using AudioProcessor::processBlock;
+    using AudioProcessor::processBlockBypassed;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -46,6 +48,10 @@ public:
     void selectTuning (int index);
     void stepTuning (int delta);              // potard TUNING / MIDI
     void refreshEngineTuning();               // après édition d'un accordage perso
+    // capodastre (0 à 7 cases) : toutes les cordes de l'accordage montent d'autant de demi-tons
+    static constexpr int maxCapo = 7;
+    int  getCapo() const { return capo.load(); }
+    void setCapo (int frets);
     juce::String getTuningName() const;
 
     tuna::Snapshot getSnapshot() const { return engine.getSnapshot(); }
@@ -69,6 +75,7 @@ public:
 private:
     void timerCallback() override;
     void handleMidi (const juce::MidiBuffer& midi);
+    void feedAnalysis (const juce::AudioBuffer<float>& buffer, int n);
     void setParam01 (const char* id, float v01);   // thread audio : met la valeur en file (anti-gel v2)
 
     // anti-gel v2 : valeurs demandées par le MIDI (thread audio), transmises à l'hôte par le timer (thread message)
@@ -98,6 +105,7 @@ private:
     float lastRef = 0.0f;
 
     int tuningIndex = 0;
+    std::atomic<int> capo { 0 };
     std::atomic<int> pendingStep { 0 };       // pas demandés en MIDI (traités sur le thread message)
     std::atomic<int> pendingProgram { -1 };
     bool muteCcDown = false;

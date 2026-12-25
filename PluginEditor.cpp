@@ -289,7 +289,12 @@ void TunaDisplay::paintHeader (Graphics& g, const tuna::Snapshot& sn, int mode, 
     g.drawText (instrumentTag (t), Rectangle<float> (X0 + 116.0f, barY, 80.0f, barH), Justification::centredLeft);
     g.setFont (ed.fonts.mono (26.0f));
     g.setColour (col.withAlpha (0.55f));
-    g.drawText (String (idx + 1) + "/" + String (lib.size()), Rectangle<float> (X1 - 116.0f - 110.0f, barY, 110.0f, barH), Justification::centredRight);
+    {
+        // position dans la liste, précédée du capodastre s'il est posé (CAPO 2  8/84)
+        const int cp = ed.proc.getCapo();
+        const String pos = String (idx + 1) + "/" + String (lib.size());
+        g.drawText ((cp > 0 ? "CAPO " + String (cp) + "  " : String()) + pos, Rectangle<float> (X1 - 116.0f - 220.0f, barY, 220.0f, barH), Justification::centredRight);
+    }
     // nom + triangle du menu
     const String nm = upperName (t, lib.french);
     const float maxW = (X1 - X0) - 2.0f * 230.0f;
@@ -1072,7 +1077,7 @@ void TunaEditor::stepTuning (int d)
 
 void TunaEditor::stepRef (int d)
 {
-    const int r = jlimit (430, 450, (int) proc.apvts.getRawParameterValue ("ref")->load() + d);
+    const int r = jlimit (415, 466, (int) proc.apvts.getRawParameterValue ("ref")->load() + d);
     setParam ("ref", (float) r);
     display.repaint();
 }
@@ -1246,7 +1251,22 @@ void TunaEditor::addMidiLearnSection (PopupMenu& m, int learnIdx)
         m.addItem (1000 + i, "MIDI Learn: " + name, true, lt == i);
         m.addItem (1100 + i, "Clear MIDI: " + name, proc.ccMap[i].load() >= 0);
     }
-    m.addItem (1200, "Cancel MIDI learn", lt >= 0);
+    m.addItem (1200, "Cancel MIDI Learn", lt >= 0);
+    if (learnIdx == 2)                         // barre d'accordage : capodastre
+    {
+        m.addSeparator();
+        m.addSubMenu ("Capo", capoMenu());
+    }
+}
+
+PopupMenu TunaEditor::capoMenu() const
+{
+    PopupMenu c;
+    const int cur = proc.getCapo();
+    c.addItem (1300, "No Capo", true, cur == 0);
+    for (int f = 1; f <= TunaProcessor::maxCapo; ++f)
+        c.addItem (1300 + f, "Fret " + String (f), true, cur == f);
+    return c;
 }
 
 bool TunaEditor::handleMidiLearnItem (int r)
@@ -1284,16 +1304,17 @@ PopupMenu TunaEditor::buildContextMenu (int learnIdx)
                                 i == 0 ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, proc.learnTarget.load() == i);
     }
     midi.addSeparator();
-    midi.addItem (1200, "Cancel MIDI learn", proc.learnTarget.load() >= 0);
-    midi.addItem (1201, "Clear all MIDI assignments");
+    midi.addItem (1200, "Cancel MIDI Learn", proc.learnTarget.load() >= 0);
+    midi.addItem (1201, "Clear All MIDI Assignments");
 
     m.addSubMenu ("MIDI", midi);
+    m.addSubMenu ("Capo", capoMenu());
     m.addSeparator();
 
     const char* sizeNames[numSizes] = { "60 %", "75 %", "100 %" };
     const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
-    m.addSubMenu ("Plugin size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, sizeNames, heights, getHeight()));
-    m.addSubMenu ("Glow intensity", NineHandsWindow::glowMenu (glowPc));
+    m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, sizeNames, heights, getHeight()));
+    m.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glowPc));
     return m;
 }
 
@@ -1312,6 +1333,13 @@ void TunaEditor::showContextMenu (int learnIdx)
             if (sz >= 0) { pr.uiSizeIdx.store (inst); ed.setWindowHeight (sizeHeight (sz)); return; }
             if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name)) { ed.glowPc = pc; ed.flash ("GLOW " + String (pc) + " %"); ed.repaint(); return; }
             if (ed.handleMidiLearnItem (r)) return;
+            if (r >= 1300 && r <= 1300 + TunaProcessor::maxCapo)
+            {
+                pr.setCapo (r - 1300);
+                ed.flash (r == 1300 ? String ("NO CAPO") : "CAPO " + String (r - 1300));
+                ed.display.repaint();
+                return;
+            }
             if (r == NineHandsWindow::idLatch || r == NineHandsWindow::idMomentary)
                 if (auto* p = pr.apvts.getParameter ("ccmomentary")) p->setValueNotifyingHost (r == NineHandsWindow::idMomentary ? 1.0f : 0.0f);
         });
@@ -1433,7 +1461,7 @@ void TunaEditor::timerCallback()
     {
         uint64_t h = 1469598103934665603ull;
         auto mix = [&h] (int64_t v) { h ^= (uint64_t) v; h *= 1099511628211ull; };
-        mix (modeIndex()); mix (proc.getTuningIndex()); mix (proc.library.french ? 1 : 0); mix (proc.library.size());
+        mix (modeIndex()); mix (proc.getTuningIndex()); mix (proc.getCapo()); mix (proc.library.french ? 1 : 0); mix (proc.library.size());
         mix ((int) proc.apvts.getRawParameterValue ("ref")->load());
         mix (snap.allInTune); mix (snap.monoOffTuning); mix (snap.anyStringActive); mix (snap.numStrings);
         for (int i = 0; i < snap.numStrings; ++i)
