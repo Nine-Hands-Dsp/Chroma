@@ -1242,7 +1242,7 @@ void TunaEditor::addMidiLearnSection (PopupMenu& m, int learnIdx)
     // (la barre d'accordage a deux commandes : accordage suivant et precedent)
     if (learnIdx < 0) return;
     const int lt = proc.learnTarget.load();
-    auto ccText = [this] (int i) { const int cc = proc.ccMap[i].load(); return cc >= 0 ? "CC " + String (cc) : String ("not assigned"); };
+    auto ccText = [this] (int i) { const int cc = proc.ccMap[i].load(); return cc >= 0 ? "CC " + String (cc) : String ("Not Assigned"); };
     const int first = learnIdx == 2 ? 2 : learnIdx, last = learnIdx == 2 ? 3 : learnIdx;
     NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoKnob, tunacol::ledYellow, TunaProcessor::learnDef (learnIdx).name, "MIDI: " + ccText (learnIdx));
     for (int i = first; i <= last; ++i)
@@ -1300,7 +1300,7 @@ PopupMenu TunaEditor::buildContextMenu (int learnIdx)
     for (int i : { 1, 2, 3, 4, 0 })                                       // Mute footswitch en dernier
     {
         const int cc = proc.ccMap[i].load();
-        NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (TunaProcessor::learnDef (i).name) + " (" + (cc >= 0 ? "CC " + String (cc) : String ("not assigned")) + ")",
+        NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (TunaProcessor::learnDef (i).name) + " (" + (cc >= 0 ? "CC " + String (cc) : String ("Not Assigned")) + ")",
                                 i == 0 ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, proc.learnTarget.load() == i);
     }
     midi.addSeparator();
@@ -1399,6 +1399,7 @@ void TunaEditor::timerCallback()
     // moteur logiciel : seulement si la fenêtre hôte a changé, ou au plus une fois par seconde
     const double nowMs = now * 1000.0;
     if (getPeer() != lastPeer || nowMs - lastRendererCheckMs > 1000.0) { lastRendererCheckMs = nowMs; useSoftwareRenderer(); hostLock.track (*this); }
+    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setWindowHeight (h); });
     if (nowMs - lastGlowCheckMs > 3000.0)          // Glow intensity : commun a toutes les fenetres du plugin
     {
         lastGlowCheckMs = nowMs;

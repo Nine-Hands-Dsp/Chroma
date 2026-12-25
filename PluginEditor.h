@@ -192,6 +192,7 @@ public:
     void showFootMenu();
     juce::PopupMenu buildContextMenu (int learnIdx = -1);   // menu clic droit (aussi pour l'outil de controle des menus)
     NineHandsWindow::HostLock hostLock;          // fenetre du DAW : jamais sous 60 %, jamais au-dela de 150 %
+    NineHandsWindow::SizeKeeper sizeKeeper;
     float glowAmt() const { return (float) glowPc / 100.0f; }
     int glowPc = 100;
     double lastGlowCheckMs = 0.0;

@@ -1,5 +1,9 @@
 # Chroma - historique des modifications
 
+## 2.3.1 (25 déc. 2026)
+- Taille par défaut de la fenêtre : elle est gardée dans tous les cas (projet rouvert, chaîne ou preset rappelé), et les fenêtres déjà ouvertes la suivent.
+- Menus communs avec une majuscule à chaque mot.
+
 ## 2.3.0 (25 déc. 2026)
 - Capodastre : clic droit sur la barre d'accordage (ou menu général) > Capo, de « No Capo » à la case 7. Toutes les cordes de l'accordage montent d'autant ; « CAPO n » s'affiche dans la barre ; réglage enregistré avec le projet.
 - MONO et STROBE : la note affichée ne saute plus d'une note à sa voisine quand la corde est réglée autour de -50 / +50 cents (elle change au-delà de 65 cents).
