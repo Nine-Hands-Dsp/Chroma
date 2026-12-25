@@ -70,7 +70,7 @@ public:
     void clearMidiMap();                      // efface toutes les assignations (aucun CC par défaut)
     std::atomic<int> lastMidiCc { -1 }, lastMidiValue { 0 }, lastMidiStamp { 0 };
 
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
     juce::AudioProcessorValueTreeState apvts;
 
 private:
