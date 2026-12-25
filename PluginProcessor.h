@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "TunerEngine.h"
 #include "TuningLibrary.h"
+#include "NineHandsSize.h"
 
 namespace tunaui
 {
@@ -69,7 +70,7 @@ public:
     void clearMidiMap();                      // efface toutes les assignations (aucun CC par défaut)
     std::atomic<int> lastMidiCc { -1 }, lastMidiValue { 0 }, lastMidiStamp { 0 };
 
-    std::atomic<int> uiSizeIdx { -1 };        // taille choisie au menu pour cette instance (0..2), -1 = suit la taille par défaut
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
     juce::AudioProcessorValueTreeState apvts;
 
 private:

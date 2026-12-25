@@ -1034,11 +1034,8 @@ TunaEditor::TunaEditor (TunaProcessor& p)
                         roundToInt (tunaui::heightMax * aspect), tunaui::heightMax);
     getConstrainer()->setFixedAspectRatio (aspect);
     setOpaque (true);                      // anti-gel : l'hôte ne redessine jamais ce qui est derrière la fenêtre
-    // taille d'ouverture : celle enregistrée pour cette instance (projet) si elle existe,
-    // sinon celle choisie dans le menu « Default size (new windows) »
-    const int h0 = sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes));
-    openHeight = h0;
-    setSize (roundToInt (h0 * aspect), h0);
+    // taille de la fenetre : celle choisie pour elle (enregistree avec le projet), sinon la taille par defaut
+    sizeKeeper.open (*this, WigaWindowSize::file (JucePlugin_Name), proc.ownSize, { { 60, sizeHeight (0) }, { 75, sizeHeight (1) }, { 100, sizeHeight (2) } }, tunaui::heightMax, [this] (int h) { setWindowHeight (h); });
     rebuildCaches();
 
     snap = proc.getSnapshot();
@@ -1311,9 +1308,7 @@ PopupMenu TunaEditor::buildContextMenu (int learnIdx)
     m.addSubMenu ("Capo", capoMenu());
     m.addSeparator();
 
-    const char* sizeNames[numSizes] = { "60 %", "75 %", "100 %" };
-    const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
-    m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, sizeNames, heights, getHeight()));
+    m.addSubMenu ("Plugin Size", sizeKeeper.menu());
     m.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glowPc));
     return m;
 }
@@ -1328,9 +1323,7 @@ void TunaEditor::showContextMenu (int learnIdx)
             if (safe == nullptr || r == 0) return;
             auto& ed = *safe;
             auto& pr = ed.proc;
-            int inst = pr.uiSizeIdx.load();
-            const int sz = NineHandsWindow::handleSize (r, JucePlugin_Name, numSizes, inst);
-            if (sz >= 0) { pr.uiSizeIdx.store (inst); ed.setWindowHeight (sizeHeight (sz)); return; }
+            if (ed.sizeKeeper.handle (r)) return;
             if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name)) { ed.glowPc = pc; ed.flash ("GLOW " + String (pc) + " %"); ed.repaint(); return; }
             if (ed.handleMidiLearnItem (r)) return;
             if (r >= 1300 && r <= 1300 + TunaProcessor::maxCapo)
@@ -1399,7 +1392,7 @@ void TunaEditor::timerCallback()
     // moteur logiciel : seulement si la fenêtre hôte a changé, ou au plus une fois par seconde
     const double nowMs = now * 1000.0;
     if (getPeer() != lastPeer || nowMs - lastRendererCheckMs > 1000.0) { lastRendererCheckMs = nowMs; useSoftwareRenderer(); hostLock.track (*this); }
-    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setWindowHeight (h); });
+    sizeKeeper.tick();
     if (nowMs - lastGlowCheckMs > 3000.0)          // Glow intensity : commun a toutes les fenetres du plugin
     {
         lastGlowCheckMs = nowMs;

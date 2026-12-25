@@ -212,7 +212,6 @@ private:
     int cacheW = 0, cacheH = 0;
     float cacheScale = 0.0f;
     int resizeSettle = 0;
-    int openHeight = 0;           // hauteur d'ouverture de la fenêtre (taille par défaut ou taille de l'instance)
     void rebuildCaches (float scale = 0.0f);
     float physicalScale() const;
     // anti-gel v2 : suivi de la fenêtre hôte, de l'échelle et des redessins

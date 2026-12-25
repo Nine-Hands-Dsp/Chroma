@@ -289,12 +289,13 @@ void TunaProcessor::getStateInformation (juce::MemoryBlock& dest)
     state.setProperty ("capo", capo.load(), nullptr);
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (learnDef (i).key, ccMap[i].load(), nullptr);     // -1 = non assigné
-    if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
+    if (auto xml = state.createXml()) { ownSize.save (*xml); copyXmlToBinary (*xml, dest); }
 }
 
 void TunaProcessor::setStateInformation (const void* data, int size)
 {
     auto xml = getXmlFromBinary (data, size);
+    if (xml != nullptr) ownSize.load (*xml);
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
     auto state = juce::ValueTree::fromXml (*xml);
     apvts.replaceState (state);
